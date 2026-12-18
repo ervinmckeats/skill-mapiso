@@ -1,0 +1,79 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Поисковая система</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f3e9;color:#352e2b;font:16px Arial,sans-serif}main{max-width:1700px;margin:auto}svg{display:block;width:100%;user-select:none}text{fill:#342f2b;text-anchor:middle}button{font:600 14px Arial;cursor:pointer;background:#fffcf6;color:inherit;padding:10px 15px;border:1px solid #afa396;border-radius:20px}button:hover,button.on{color:white;background:#36312d}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:12px 4px}g[role]{cursor:pointer;outline:none}g[role]:hover .base,g[role]:focus .base{stroke:#137e72;stroke-width:4}#nodes>g,#lines>g{transition:opacity .32s}section{overflow:auto}footer{margin:0 2% 16px;padding:16px 21px;border:1px solid #c8bba9;border-radius:15px;background:#fffcf6;line-height:1.55}strong{font-size:19px;color:#18695a}#detail{margin-top:5px}#connections{font-size:14px;color:#655745;margin-top:8px} @media(max-width:850px){svg{min-width:1100px}nav{justify-content:start;padding-left:12px}}
+</style>
+<main><nav id="menu"></nav><section><svg viewBox="0 0 1600 980" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="grid" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M0 0L56 28M56 0L0 28" stroke="#dacbb4" stroke-width="1"/></pattern>
+<radialGradient id="fade"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+<mask id="mask"><ellipse cx="800" cy="500" rx="1190" ry="730" fill="url(#fade)"/></mask>
+<filter id="blur"><feGaussianBlur stdDeviation="5"/></filter>
+<linearGradient id="shine" x2=".3" y2="1"><stop stop-color="white" stop-opacity=".6"/><stop offset="1" stop-color="white" stop-opacity=".08"/></linearGradient>
+</defs>
+<rect width="1600" height="980" fill="#f8f3e9"/><rect width="1600" height="980" fill="url(#grid)" mask="url(#mask)"/>
+<text x="35" y="49" style="text-anchor:start;font:bold 34px Arial">Поисковая система</text>
+<g id="legend"></g><g id="lines"></g><g id="packets"></g><g id="nodes"></g>
+<rect x="34" y="944" width="1532" height="2" fill="#cdbfaa"/><text id="caption" x="35" y="972" style="text-anchor:start;font:bold 19px Arial"></text><text x="1565" y="972" style="text-anchor:end;font:16px Menlo,monospace">DEMO</text>
+</svg></section><footer><strong id="title"></strong><div id="detail"></div><div id="connections"></div></footer></main>
+<script>
+const $=s=>document.getElementById(s)
+const N=[
+[200,420,'Клиент','Браузер','screen','Отправляет запрос на поиск.'],
+[585,420,'API','Приём запросов','server','Проверяет запрос и передаёт его в поиск.'],
+[970,225,'Поиск','Выбор документов','book','Читает индекс и формирует выдачу.'],
+[1380,420,'Индекс','Документы','db','Содержит доступные для поиска записи.'],
+[970,710,'Журнал','История запросов','db','Сохраняет технические события.']]
+const flows=[
+['Обзор','#423b35','Выберите компонент, чтобы проследить его связи.'],
+['Поиск','#2674ad','Клиент отправляет запрос. Поиск обращается к индексу.'],
+['Журнал','#107d66','API передаёт событие в журнал.']]
+const E=[
+[0,1,1,'Запрос',390,408],[1,2,1,'Поиск',773,313],[2,3,1,'Чтение',1188,305,'',1],[1,4,2,'Событие',794,555]]
+const captions=['Обзор системы','01   /   Путь запроса','02   /   Запись события']
+const icons={screen:'M-24 -17H24V12H-24Z M0 12V20M-12 20H12 M-17 -10H17',pen:'M-15 17L-11 5L12 -18L21 -9L-2 14Z M6 -12L15 -3M-12 6L-2 14',test:'M-9 -19H9M-6 -19V-4L-20 17H20L6 -4V-19M-11 6H11',book:'M0 -12Q-10 -19 -23 -14V14Q-10 9 0 16Q10 9 23 14V-14Q10 -19 0 -12V16',pulse:'M-25 0H-13L-6 -17L4 18L12 -6L16 0H25',panel:'M-21 -15H21V16H-21ZM-21 -6H21M-7 -6V16',fork:'M0 9V0M-16 -5V0H16V-5M-22 -16H-10V-5H-22ZM10 -16H22V-5H10ZM-6 8H6V18H-6Z',box:'M0 -20L21 -10V10L0 20L-21 10V-10ZM0 20V0L21 -10M0 0L-21 -10',server:'M-20 -15H20V-3H-20ZM-20 3H20V15H-20ZM-14 -9H-10M-14 9H-10',card:'M-23 -15H23V15H-23ZM-23 -6H23M-15 7H-6',chart:'M-21 -17V16H23M-11 8V-1M1 8V-13M13 8V-7'}
+const plate='M-68 -6L-11 -34Q0 -39 11 -34L68 -6Q79 0 68 6L11 34Q0 39 -11 34L-68 6Q-79 0 -68 -6Z'
+const colors=['#9ac7f3','#ffcb78','#ccadf2','#86d3bc','#86d3bc']
+const label=(x,y,s,size=18,bold=600)=>`<text x="${x}" y="${y}" style="font:${bold} ${size}px Arial;paint-order:stroke;stroke:#f8f3e9;stroke-width:7;stroke-linejoin:round">${s}</text>`
+$('nodes').innerHTML=N.map(([x,y,name,sub,type],i)=>{let c=colors[i]
+return `<g transform="translate(${x} ${y})" role="button" tabindex="0" aria-label="${name}" onclick="selectNode(${i})" onkeydown="if(event.key==='Enter')selectNode(${i})">
+<g stroke="#3b342e" stroke-width="2" stroke-linejoin="round"><path d="${plate}" transform="translate(0 26) scale(1.13)" filter="url(#blur)" fill="#604f40" opacity=".23"/>
+<path class="base" d="${plate}" transform="translate(0 15) scale(1.1)" fill="#fffbf3" stroke="#a39785"/>
+${type==='db'?`<path fill="${c}" d="M-56 -38V2A56 23 0 0 0 56 2V-38Z"/><path fill="#21353d" opacity=".17" stroke="none" d="M15 -38V24Q55 19 55 2V-38Z"/><ellipse cy="-38" rx="56" ry="23" fill="${c}"/><ellipse cy="-38" rx="55" ry="22" fill="url(#shine)" stroke="none"/><ellipse cy="-38" rx="38" ry="13" fill="none" opacity=".45"/><path d="M-55 -18A55 22 0 0 0 55 -18" fill="none"/>`:
+`<path fill="${c}" d="M-73 -31V0Q-73 4 -68 6L-11 34Q0 39 11 34L68 6Q73 4 73 0V-31Z"/><path fill="#422943" opacity=".15" stroke="none" d="M0 -30V36L72 3V-31Z"/><g transform="translate(0 -31)"><path d="${plate}" fill="${c}"/><path d="${plate}" fill="url(#shine)" stroke="none"/><path d="${icons[type]}" fill="none" stroke-width="2.8" stroke-linecap="round"/></g>`}
+<circle cx="-34" cy="${type==='db'?-5:0}" r="4.5" fill="#fffdf4"/></g>
+${label(0,73,name,22,700)}${label(0,96,sub,17,500)}</g>`}).join('')
+$('legend').innerHTML=flows.slice(1).map(([name,c],i)=>`<circle cx="${650+i*920/(flows.length-1)}" cy="38" r="6" fill="${c}"/><text style="font:600 17px Arial;text-anchor:start" x="${664+i*920/(flows.length-1)}" y="44">${name}</text>`).join('')
+
+$('lines').innerHTML=E.map(([a,b,f,l,x,y,v,both],i)=>{
+let d='M'+N[a].slice(0,2).join(' ')+' '+(v||'')+' '+N[b].slice(0,2).join(' '),c=flows[f][1]
+return `<g><path id="p${i}" d="${d}" fill="none" stroke="#f8f3e9" stroke-width="8"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" ${f>=4?'stroke-dasharray="7 5"':''}/>${l?label(x,y-7,l,16):''}</g>`}).join('')
+$('packets').innerHTML=E.map(([a,b,f],i)=>`<g><circle r="8" fill="${flows[f][1]}" stroke="#fffaf1" stroke-width="2.5"/><circle r="2" cx="-2" cy="-2" fill="white"/></g>`).join('')
+const menu=$('menu'),buttons=flows.map(([s],i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>{tour=false;show(i)};menu.append(b);return b})
+let playing=!matchMedia("(prefers-reduced-motion: reduce)").matches,time=0,last=performance.now(),focusNode=-1,active=[]
+const pause=document.createElement('button');pause.textContent=playing?'Ⅱ Пауза':'▶ Продолжить';pause.onclick=()=>{playing=!playing;pause.textContent=playing?'Ⅱ Пауза':'▶ Продолжить'};menu.append(pause)
+function selectNode(i){tour=false;show(0,i===focusNode?-1:i)}
+function show(k,j=-1){
+focusNode=j;let visible=new Set(),routes=[]
+buttons.forEach((b,i)=>b.classList.toggle('on',j<0&&k===i))
+E.forEach(([a,b,f,l],i)=>{let on=j>=0?a===j||b===j:!k||f===k;active[i]=on;tags[i].style.opacity=on?1:0
+if(on){visible.add(a);visible.add(b);routes.push(N[a][2]+(E[i][7]?' ↔ ':' → ')+N[b][2]+(l?' · '+l:''))}
+$('lines').children[i].style.opacity=on?1:.065;$('packets').children[i].style.display=on?'':'none'})
+N.forEach((_,i)=>{$('nodes').children[i].style.opacity=visible.has(i)?1:.19;$('nodes').children[i].querySelector('.base').style.stroke=j===i?'#107d66':''})
+$('title').textContent=j>=0?N[j][2]:flows[k][0];$('detail').textContent=j>=0?N[j][5]:flows[k][2]
+$('connections').textContent=j>=0||k?routes.join('   •   '):'Цвет линии обозначает поток. Точки показывают направление обмена. Скорость условная.'
+$('caption').textContent=j>=0?N[j][2]+'   /   '+N[j][3]:captions[k]
+}
+for(let g of $('lines').children){let t=g.querySelector('text');let tag=document.createElementNS('http://www.w3.org/2000/svg','g');$('nodes').parentNode.insertBefore(tag,$('nodes'));if(t)tag.append(t)}
+const tags=[...$('packets').parentNode.querySelectorAll(':scope > g:not([id])')]
+const tracks=E.map((e,i)=>{let path=$('p'+i);return [path,path.getTotalLength(),$('packets').children[i]]})
+function draw(t){tracks.forEach(([p,len,d],i)=>{if(!active[i])return
+let u=t/(len*8)+i*.381,r=u%1;if(E[i][7]&&Math.floor(u)%2)r=1-r
+let q=p.getPointAtLength(r*len)
+d.setAttribute('transform','translate('+q.x+' '+q.y+')')
+d.style.opacity=N.some(([x,y])=>Math.abs(x-q.x)<108&&q.y-y>54&&q.y-y<105)?0:Math.max(0,Math.min(1,(r*len-66)/18,((1-r)*len-67)/18))})}
+let tour=false,next=0,step=0
+let play=document.createElement('button');play.textContent='▷ Автопоказ';menu.append(play)
+play.onclick=()=>{tour=!tour;if(tour){if(!playing)pause.click();step=0;show(0);next=time+4800}}
+function frame(now){if(playing){time+=now-last;if(tour&&time>=next){step=(step+1)%flows.length;show(step);next=time+5500}draw(time)}if(play.classList.contains('on')!==tour)play.classList.toggle('on',tour);last=now;requestAnimationFrame(frame)}
+show(0);draw(0);requestAnimationFrame(frame)
+</script></html>
